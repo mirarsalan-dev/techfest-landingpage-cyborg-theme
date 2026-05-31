@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TECHFEST // IIT Bombay</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* --- CSS VARIABLES --- */
+        :root {
+            --bg-color: #050508;
+            --surface: rgba(15, 15, 22, 0.6);
+            --neon-cyan: #00f0ff;
+            --neon-magenta: #ff003c;
+            --text-main: #e0e0ff;
+            --text-muted: #6b6b80;
+            --grid-line: rgba(0, 240, 255, 0.05);
+        }
+
+        /* --- GLOBAL RESETS & SCROLLBAR --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; scroll-behavior: smooth; cursor: none; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-color); }
+        ::-webkit-scrollbar-thumb { background: var(--neon-cyan); }
+        ::-webkit-scrollbar-thumb:hover { background: var(--neon-magenta); }
+
+        body {
+            background-color: var(--bg-color); color: var(--text-main); font-family: 'Rajdhani', sans-serif; overflow-x: hidden;
+            background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+            background-size: 40px 40px; animation: moveGrid 20s linear infinite;
+        }
+
+        @keyframes moveGrid { 0% { background-position: 0 0; } 100% { background-position: 0 40px; } }
+
+        /* Canvas Background & CRT Noise */
+        #neural-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; opacity: 0.4; }
+        body::before { content: ""; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: url('https://grainy-gradients.vercel.app/noise.svg'); opacity: 0.04; z-index: 9997; pointer-events: none; }
+        body::after { content: " "; display: block; position: fixed; top: 0; left: 0; bottom: 0; right: 0; background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06)); z-index: 9998; background-size: 100% 2px, 3px 100%; pointer-events: none; }
+
+        /* Custom Cursor */
+        .cursor-dot, .cursor-outline { position: fixed; top: 0; left: 0; transform: translate(-50%, -50%); border-radius: 50%; z-index: 9999; pointer-events: none; }
+        .cursor-dot { width: 4px; height: 4px; background-color: var(--neon-magenta); box-shadow: 0 0 10px var(--neon-magenta); }
+        .cursor-outline { width: 35px; height: 35px; border: 1px solid rgba(0, 240, 255, 0.5); transition: width 0.2s, height 0.2s, background-color 0.2s, border-color 0.2s; }
+
+        h1, h2, h3, .logo { font-family: 'Orbitron', sans-serif; text-transform: uppercase; }
+        a { text-decoration: none; color: inherit; }
+        .reveal { opacity: 0; transform: translateY(50px); transition: all 1s cubic-bezier(0.19, 1, 0.22, 1); }
+        .reveal.active { opacity: 1; transform: translateY(0); }
+
+        /* --- SYSTEM BOOT SCREEN --- */
+        #boot-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-color); z-index: 10000; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 5%; font-family: monospace; color: var(--neon-cyan); transition: opacity 0.5s ease; }
+        .boot-text { margin-bottom: 5px; font-size: 1.1rem; opacity: 0; animation: typeLine 0.1s forwards; }
+        @keyframes typeLine { to { opacity: 1; } }
+
+        /* --- NAVIGATION --- */
+        header { display: flex; justify-content: space-between; align-items: center; padding: 1.5rem 5%; background: rgba(5, 5, 8, 0.85); backdrop-filter: blur(16px); position: fixed; width: 100%; top: 0; z-index: 1000; border-bottom: 1px solid rgba(0, 240, 255, 0.15); box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5); }
+        .logo { font-size: 1.5rem; font-weight: 900; color: var(--neon-cyan); letter-spacing: 2px; text-shadow: 0 0 15px rgba(0, 240, 255, 0.5); }
+        .logo span { color: #fff; text-shadow: none; font-size: 1rem; }
+        .nav-links { display: flex; gap: 2rem; list-style: none; }
+        .nav-links li a { font-weight: 500; letter-spacing: 2px; transition: 0.3s; font-size: 0.85rem; color: var(--text-muted); }
+        .nav-links li a:hover { color: var(--neon-cyan); text-shadow: 0 0 10px var(--neon-cyan); }
+        .btn-outline { border: 1px solid var(--neon-magenta); padding: 0.6rem 1.5rem; color: var(--neon-magenta); font-family: 'Orbitron', sans-serif; font-size: 0.9rem; background: rgba(255, 0, 60, 0.05); transition: 0.3s; cursor: none; letter-spacing: 1px; }
+        .btn-outline:hover { background: var(--neon-magenta); color: #fff; box-shadow: 0 0 20px rgba(255, 0, 60, 0.6); }
+
+        /* --- HERO SECTION --- */
+        .hero { display: flex; align-items: center; justify-content: space-between; min-height: 100vh; padding: 0 5%; margin-top: 40px; position: relative; }
+        .hero::before { content: ''; position: absolute; top: 30%; left: 10%; width: 40vw; height: 40vw; background: radial-gradient(circle, rgba(0, 240, 255, 0.1) 0%, transparent 70%); z-index: 0; pointer-events: none; filter: blur(40px); }
+        .hero-content { max-width: 55%; position: relative; z-index: 10; }
+        .hero-content h2 { color: var(--neon-cyan); font-size: 1.1rem; margin-bottom: 1.5rem; letter-spacing: 4px; font-weight: 400; display: inline-block; border-bottom: 1px solid var(--neon-cyan); padding-bottom: 5px;}
+        .hero-content h1 { font-size: 4.5rem; line-height: 1.05; margin-bottom: 1.5rem; color: #ffffff; text-shadow: 3px 3px 0px rgba(255, 0, 60, 0.8), -3px -3px 0px rgba(0, 240, 255, 0.8); }
+        .hero-content p { font-size: 1.25rem; color: var(--text-muted); margin-bottom: 3rem; line-height: 1.7; font-weight: 400; max-width: 90%; }
+        
+        .glitch-btn { position: relative; padding: 1.2rem 3rem; font-size: 1.1rem; font-family: 'Orbitron', sans-serif; font-weight: 700; letter-spacing: 2px; color: var(--bg-color); background: var(--neon-cyan); border: none; text-transform: uppercase; cursor: none; box-shadow: 0 0 25px rgba(0, 240, 255, 0.5); transition: all 0.3s ease; overflow: hidden; clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px); }
+        .glitch-btn::before { content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.9), transparent); transition: left 0.4s ease; }
+        .glitch-btn:hover::before { left: 100%; }
+        .glitch-btn:hover { box-shadow: 0 0 40px rgba(0, 240, 255, 0.8); transform: translateY(-2px); }
+
+        .hero-visual { width: 40%; position: relative; z-index: 10; animation: float 6s ease-in-out infinite; }
+        .hero-visual svg { filter: drop-shadow(0 0 30px rgba(0, 240, 255, 0.3)); width: 100%; }
+        @keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-20px); } 100% { transform: translateY(0px); } }
+
+        /* --- COUNTDOWN --- */
+        .countdown-container { display: flex; justify-content: center; gap: 2rem; margin-top: -50px; position: relative; z-index: 20; padding: 0 5%; }
+        .time-box { background: rgba(10, 10, 15, 0.9); border: 1px solid var(--neon-cyan); padding: 1.5rem; text-align: center; min-width: 120px; box-shadow: 0 0 20px rgba(0, 240, 255, 0.15); backdrop-filter: blur(10px); }
+        .time-box span { display: block; font-family: 'Orbitron'; font-size: 3rem; color: var(--neon-cyan); font-weight: 700; text-shadow: 0 0 15px rgba(0, 240, 255, 0.5); }
+        .time-box p { font-size: 0.9rem; color: var(--text-muted); letter-spacing: 2px; margin-top: 5px; }
+
+        /* --- SECTIONS COMMON --- */
+        section { padding: 7rem 5%; position: relative; z-index: 10; }
+        .section-title { text-align: center; font-size: 3rem; margin-bottom: 4rem; color: #fff; display: flex; flex-direction: column; align-items: center; }
+        .section-title::after { content: ''; width: 60px; height: 3px; background: var(--neon-cyan); margin-top: 15px; box-shadow: 0 0 10px var(--neon-cyan); }
+
+        /* --- METRICS / STATS COUNTER --- */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2rem; text-align: center; margin-bottom: 4rem; padding: 3rem; background: linear-gradient(90deg, transparent, rgba(20,20,30,0.8), transparent); border-top: 1px solid rgba(255,0,60,0.2); border-bottom: 1px solid rgba(255,0,60,0.2); }
+        .stat-item h3 { font-size: 3.5rem; font-family: 'Orbitron'; color: var(--neon-magenta); text-shadow: 0 0 20px rgba(255, 0, 60, 0.4); margin-bottom: 0.5rem; }
+        .stat-item p { color: var(--text-main); font-size: 1.1rem; letter-spacing: 1px; }
+
+        /* --- SPONSORS MARQUEE --- */
+        .marquee-container { width: 100%; overflow: hidden; background: rgba(5, 5, 8, 0.9); border-top: 1px solid rgba(0, 240, 255, 0.2); border-bottom: 1px solid rgba(0, 240, 255, 0.2); padding: 2rem 0; box-shadow: 0 0 20px rgba(0,0,0,0.8); position: relative; z-index: 10;}
+        .marquee { display: flex; width: 200%; animation: scroll 15s linear infinite; }
+        .marquee span { flex: 1; text-align: center; font-family: 'Orbitron'; font-size: 1.5rem; color: rgba(255,255,255,0.3); letter-spacing: 2px; transition: 0.3s; }
+        .marquee span:hover { color: var(--neon-cyan); text-shadow: 0 0 10px var(--neon-cyan); }
+        @keyframes scroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+
+        /* --- POLISHED HOLOGRAPHIC CARDS --- */
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 3rem; }
+        .card { background: var(--surface); padding: 3rem 2rem; position: relative; backdrop-filter: blur(12px); transition: all 0.4s ease; border: 1px solid rgba(255,255,255,0.05); background: linear-gradient(145deg, rgba(20,20,30,0.8) 0%, rgba(10,10,15,0.9) 100%); }
+        .card::before { content: ""; position: absolute; inset: 0; border: 1px solid transparent; background: linear-gradient(45deg, var(--neon-cyan), transparent, var(--neon-magenta)) border-box; -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0); -webkit-mask-composite: destination-out; mask-composite: exclude; opacity: 0.3; transition: opacity 0.4s; }
+        .card:hover { transform: translateY(-10px); box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8), inset 0 0 30px rgba(0, 240, 255, 0.05); }
+        .card:hover::before { opacity: 1; }
+        .card-icon { font-family: 'Orbitron'; color: var(--neon-magenta); font-size: 2rem; margin-bottom: 1.5rem; }
+        .card h3 { font-size: 1.6rem; margin-bottom: 1rem; color: #fff; letter-spacing: 1px; }
+        .card p { color: var(--text-muted); line-height: 1.7; font-size: 1.05rem; }
+
+        /* --- SPEAKERS SPECIFIC --- */
+        .speaker-card { text-align: center; border-radius: 10px; }
+        .speaker-img { width: 120px; height: 120px; border-radius: 50%; margin: 0 auto 1.5rem; background: #111; border: 2px solid var(--neon-magenta); box-shadow: 0 0 15px rgba(255,0,60,0.3); display: flex; align-items: center; justify-content: center; font-size: 2.5rem; }
+        .speaker-card h3 { color: var(--neon-magenta); margin-bottom: 0.5rem; font-size: 1.4rem; }
+        .speaker-card h4 { color: var(--text-main); font-family: 'Rajdhani'; font-weight: 500; margin-bottom: 1rem; letter-spacing: 1px; }
+
+        /* --- TIMELINE --- */
+        .timeline { position: relative; max-width: 900px; margin: 0 auto; }
+        .timeline::after { content: ''; position: absolute; width: 2px; background: rgba(0, 240, 255, 0.3); top: 0; bottom: 0; left: 50%; margin-left: -1px; }
+        .container { padding: 10px 40px; position: relative; background-color: inherit; width: 50%; }
+        .container::after { content: ''; position: absolute; width: 20px; height: 20px; right: -10px; background-color: var(--bg-color); border: 3px solid var(--neon-cyan); top: 25px; border-radius: 50%; z-index: 1; box-shadow: 0 0 15px var(--neon-cyan); transition: 0.3s; }
+        .container:hover::after { background-color: var(--neon-cyan); box-shadow: 0 0 25px var(--neon-cyan); transform: scale(1.2); }
+        .left { left: 0; } .right { left: 50%; }
+        .right::after { left: -10px; }
+        .timeline .card { padding: 2rem; }
+        .timeline .card span { color: var(--neon-magenta); font-family: 'Orbitron'; font-size: 0.9rem; font-weight: bold; display: block; margin-bottom: 10px; letter-spacing: 2px; }
+
+        /* --- FAQ SECTION --- */
+        .faq-container { max-width: 800px; margin: 0 auto; }
+        .faq-item { margin-bottom: 1rem; border: 1px solid rgba(0, 240, 255, 0.2); background: rgba(10, 10, 15, 0.8); }
+        .faq-question { width: 100%; text-align: left; padding: 1.5rem; background: transparent; border: none; color: #fff; font-family: 'Orbitron'; font-size: 1.1rem; cursor: none; transition: 0.3s; display: flex; justify-content: space-between; align-items: center; }
+        .faq-question:hover { background: rgba(0, 240, 255, 0.05); color: var(--neon-cyan); }
+        .faq-answer { padding: 0 1.5rem; max-height: 0; overflow: hidden; transition: max-height 0.4s ease, padding 0.4s ease; background: rgba(0, 0, 0, 0.4); color: var(--text-muted); line-height: 1.6; }
+        .faq-item.active .faq-answer { padding: 1.5rem; max-height: 200px; border-top: 1px solid rgba(0, 240, 255, 0.1); }
+        .faq-item.active .faq-question { color: var(--neon-cyan); border-left: 3px solid var(--neon-magenta); }
+
+        /* --- TERMINAL FORM --- */
+        .terminal-container { max-width: 800px; margin: 0 auto; background: rgba(10, 10, 15, 0.95); border: 1px solid rgba(0, 240, 255, 0.3); padding: 4rem; position: relative; box-shadow: 0 0 50px rgba(0, 0, 0, 0.5), inset 0 0 20px rgba(0, 240, 255, 0.05); }
+        .terminal-container::before { content: 'sys.uplink_established'; position: absolute; top: -12px; left: 30px; background: var(--bg-color); padding: 0 15px; color: var(--neon-cyan); font-family: monospace; font-size: 0.95rem; letter-spacing: 1px; }
+        .form-group { margin-bottom: 2.5rem; position: relative; }
+        .cyber-input { width: 100%; background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 12px 0; font-size: 1.1rem; font-family: 'Rajdhani', sans-serif; transition: 0.3s; cursor: none; }
+        .cyber-input:focus { outline: none; border-bottom: 1px solid var(--neon-cyan); box-shadow: 0 10px 10px -10px rgba(0, 240, 255, 0.3); }
+        .cyber-input::placeholder { color: transparent; }
+        .form-label { position: absolute; top: 12px; left: 0; color: var(--text-muted); pointer-events: none; transition: 0.3s; font-family: 'Orbitron', sans-serif; font-size: 0.9rem; letter-spacing: 1px; }
+        .cyber-input:focus ~ .form-label, .cyber-input:not(:placeholder-shown) ~ .form-label { top: -20px; font-size: 0.75rem; color: var(--neon-cyan); }
+        .submit-btn { background: rgba(0, 240, 255, 0.05); color: var(--neon-cyan); border: 1px solid var(--neon-cyan); padding: 1.2rem 2rem; font-family: 'Orbitron'; font-size: 1.1rem; width: 100%; transition: all 0.3s; text-transform: uppercase; cursor: none; letter-spacing: 2px; }
+        .submit-btn:hover { background: var(--neon-cyan); color: var(--bg-color); box-shadow: 0 0 30px rgba(0, 240, 255, 0.6); }
+
+        /* --- MODAL (LOGIN) --- */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(8px); z-index: 2000; display: none; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.3s; }
+        .modal-overlay.active { display: flex; opacity: 1; }
+        .modal-box { background: rgba(10, 10, 15, 0.95); border: 1px solid var(--neon-magenta); padding: 3rem; width: 90%; max-width: 450px; box-shadow: 0 0 40px rgba(255, 0, 60, 0.3); position: relative; text-align: center; }
+        .close-btn { position: absolute; top: 15px; right: 20px; color: var(--text-muted); font-size: 1.8rem; cursor: none; transition: 0.3s; font-family: 'Orbitron'; }
+        .close-btn:hover { color: var(--neon-magenta); text-shadow: 0 0 10px var(--neon-magenta); }
+        .modal-box h2 { color: var(--neon-magenta); margin-bottom: 2.5rem; letter-spacing: 2px; }
+
+        /* --- FOOTER --- */
+        footer { text-align: center; padding: 4rem 5%; background: #020203; border-top: 1px solid rgba(255, 255, 255, 0.05); font-family: monospace; color: var(--text-muted); position: relative; z-index: 10;}
+        .footer-logo { font-size: 2rem; color: #fff; margin-bottom: 1rem; font-family: 'Orbitron'; letter-spacing: 2px; }
+        .footer-logo span { color: var(--neon-cyan); }
+
+        @media (max-width: 900px) {
+            .hero { flex-direction: column; text-align: center; padding-top: 140px; }
+            .hero::before { display: none; }
+            .hero-content { max-width: 100%; margin-bottom: 4rem; }
+            .hero-content h1 { font-size: 3.5rem; }
+            .hero-visual { width: 80%; }
+            .nav-links { display: none; }
+            .countdown-container { flex-wrap: wrap; gap: 1rem; margin-top: 0; }
+            .time-box { min-width: 80px; padding: 1rem; }
+            .time-box span { font-size: 2rem; }
+            .terminal-container { padding: 2rem; }
+            .card { padding: 2rem 1.5rem; }
+            .timeline::after { left: 31px; }
+            .container { width: 100%; padding-left: 70px; padding-right: 25px; }
+            .left::after, .right::after { left: 21px; top: 35px; }
+            .right { left: 0%; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- NEURAL NETWORK BACKGROUND -->
+    <canvas id="neural-canvas"></canvas>
+
+    <!-- SYSTEM BOOT SCREEN -->
+    <div id="boot-screen">
+        <div class="boot-text" style="animation-delay: 0.2s">> INITIALIZING KERNEL...</div>
+        <div class="boot-text" style="animation-delay: 0.6s">> MOUNTING VIRTUAL DRIVES...</div>
+        <div class="boot-text" style="animation-delay: 1.0s">> ESTABLISHING SECURE UPLINK TO IIT_BOMBAY...</div>
+        <div class="boot-text" style="animation-delay: 1.4s">> AUTHENTICATING USER...</div>
+        <div class="boot-text" style="animation-delay: 1.8s; color: #00f0ff;">> ACCESS GRANTED. WELCOME TO TECHFEST.</div>
+    </div>
+
+    <!-- Custom Cursor -->
+    <div class="cursor-dot" id="cursor-dot"></div>
+    <div class="cursor-outline" id="cursor-outline"></div>
+
+    <!-- Login Modal -->
+    <div class="modal-overlay" id="loginModal">
+        <div class="modal-box">
+            <span class="close-btn" onclick="closeModal()">×</span>
+            <h2>DB_ACCESS</h2>
+            <form id="loginForm" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <input type="text" id="adminUser" class="cyber-input" placeholder=" " required>
+                    <label for="adminUser" class="form-label">ADMIN_ID</label>
+                </div>
+                <div class="form-group" style="margin-bottom: 3rem;">
+                    <input type="password" id="adminPass" class="cyber-input" placeholder=" " required>
+                    <label for="adminPass" class="form-label">PASSCODE</label>
+                </div>
+                <button type="submit" class="submit-btn" style="border-color: var(--neon-magenta); color: var(--neon-magenta);">Authenticate</button>
+            </form>
+        </div>
+    </div>
+
+    <header>
+        <div class="logo">TECHFEST_ <span>IIT BOMBAY</span></div>
+        <ul class="nav-links">
+            <li><a href="#events">MODULES</a></li>
+            <li><a href="#speakers">ARCHITECTS</a></li>
+            <li><a href="#faq">SYS.QUERIES</a></li>
+            <li><a href="#terminal">UPLINK</a></li>
+        </ul>
+        <button class="btn-outline" onclick="openModal()">ACCESS DB</button>
+    </header>
+
+    <main>
+        <section class="hero" id="home">
+            <div class="hero-content reveal">
+                <h2>ASIA'S LARGEST FESTIVAL</h2>
+                <h1>Experience <br> <span id="typewriter" style="color: var(--neon-cyan);"></span><span class="cursor">|</span></h1>
+                <p>Step into the ultimate convergence of human intellect and technological singularity. Join the brightest minds globally for three days of absolute innovation, robotics, and cybernetics.</p>
+                <button class="glitch-btn" onclick="document.getElementById('terminal').scrollIntoView();">Acquire Pass</button>
+            </div>
+            <div class="hero-visual reveal">
+                <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="neonCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" style="stop-color:#00f0ff;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:rgba(0, 240, 255, 0.0);stop-opacity:1" />
+                        </linearGradient>
+                    </defs>
+                    <path d="M100 10 L190 60 L190 140 L100 190 L10 140 L10 60 Z" fill="rgba(10,10,15,0.6)" stroke="url(#neonCyan)" stroke-width="2"/>
+                    <path d="M100 30 L160 65 L160 135 L100 170 L40 135 L40 65 Z" fill="none" stroke="#ff003c" stroke-width="1" stroke-dasharray="4,4"/>
+                    <circle cx="100" cy="100" r="15" fill="none" stroke="#00f0ff" stroke-width="2"/>
+                    <circle cx="100" cy="100" r="5" fill="#00f0ff" />
+                    <line x1="100" y1="10" x2="100" y2="30" stroke="url(#neonCyan)" stroke-width="2"/>
+                    <line x1="100" y1="170" x2="100" y2="190" stroke="url(#neonCyan)" stroke-width="2"/>
+                </svg>
+            </div>
+        </section>
+
+        <!-- COUNTDOWN TIMER -->
+        <div class="countdown-container reveal">
+            <div class="time-box"><span id="days">00</span><p>DAYS</p></div>
+            <div class="time-box"><span id="hours">00</span><p>HOURS</p></div>
+            <div class="time-box"><span id="mins">00</span><p>MINS</p></div>
+            <div class="time-box"><span id="secs">00</span><p>SECS</p></div>
+        </div>
+
+        <!-- STATS COUNTER -->
+        <div class="stats-grid reveal" id="stats">
+            <div class="stat-item"><h3 class="counter" data-target="175000">0</h3><p>Total Footfall</p></div>
+            <div class="stat-item"><h3 class="counter" data-target="5000000">0</h3><p>Prize Pool (INR)</p></div>
+            <div class="stat-item"><h3 class="counter" data-target="2500">0</h3><p>Colleges</p></div>
+            <div class="stat-item"><h3 class="counter" data-target="100">0</h3><p>Live Events</p></div>
+        </div>
+
+        <!-- SPONSORS MARQUEE -->
+        <div class="marquee-container reveal">
+            <div class="marquee">
+                <span>RELIANCE JIO</span><span>GOOGLE CLOUD</span><span>TATA CONSULTANCY</span><span>NVIDIA</span><span>ISRO</span><span>IBM QUANTUM</span>
+                <span>RELIANCE JIO</span><span>GOOGLE CLOUD</span><span>TATA CONSULTANCY</span><span>NVIDIA</span><span>ISRO</span><span>IBM QUANTUM</span>
+            </div>
+        </div>
+
+        <!-- CORE MODULES -->
+        <section id="events">
+            <h2 class="section-title reveal">Core Modules</h2>
+            <div class="grid">
+                <div class="card reveal"><div class="card-icon">01 //</div><h3>Robowars</h3><p>The ultimate mechanical gladiator arena. Witness heavy-weight destructive robots engineered by international teams tear each other apart in the steel cage.</p></div>
+                <div class="card reveal" style="transition-delay: 0.1s;"><div class="card-icon">02 //</div><h3>Exhibitions</h3><p>Experience tomorrow's technology today. From advanced bionic limbs to AI-driven rovers, interact directly with state-of-the-art tech imported from around the globe.</p></div>
+                <div class="card reveal" style="transition-delay: 0.2s;"><div class="card-icon">03 //</div><h3>Technoholix</h3><p>Where art meets high-end technology. End your day with breathtaking laser shows, 3D projection mapping, and international techno-entertainment acts.</p></div>
+            </div>
+        </section>
+
+        <!-- SPEAKERS -->
+        <section id="speakers">
+            <h2 class="section-title reveal">Neural Architects</h2>
+            <div class="grid">
+                <div class="card speaker-card reveal"><div class="speaker-img">👤</div><h3>Dr. K. Sivan</h3><h4>Former Chairman, ISRO</h4><p>Decoding the future of aerospace and interplanetary travel protocols.</p></div>
+                <div class="card speaker-card reveal" style="transition-delay: 0.1s;"><div class="speaker-img">👤</div><h3>Hiroshi Ishiguro</h3><h4>Dir, Intelligent Robotics Lab</h4><p>Bridging the uncanny valley. The evolution of hyper-realistic androids.</p></div>
+                <div class="card speaker-card reveal" style="transition-delay: 0.2s;"><div class="speaker-img">👤</div><h3>Tarun Mehta</h3><h4>CEO, Ather Energy</h4><p>Electrifying the grid. Sustainable mobility and EV infrastructure.</p></div>
+            </div>
+        </section>
+
+        <!-- TIMELINE -->
+        <section id="timeline">
+            <h2 class="section-title reveal">Execution Sequence</h2>
+            <div class="timeline">
+                <div class="container left reveal"><div class="card"><span>DAY 01 // INITIATION</span><h3>System Boot</h3><p>Inauguration ceremony followed by the opening of International Exhibitions and preliminary rounds of Robowars.</p></div></div>
+                <div class="container right reveal"><div class="card"><span>DAY 02 // OVERDRIVE</span><h3>Peak Processing</h3><p>Keynote lectures from global tech pioneers. Competitions enter the semi-final stages across all sectors.</p></div></div>
+                <div class="container left reveal"><div class="card"><span>DAY 03 // SINGULARITY</span><h3>Technoholix Finale</h3><p>Grand finales of all major competitions, followed by the legendary EDM and laser show to shut down the mainframe.</p></div></div>
+            </div>
+        </section>
+
+        <!-- FAQ SECTION -->
+        <section id="faq">
+            <h2 class="section-title reveal">System Queries</h2>
+            <div class="faq-container reveal">
+                <div class="faq-item">
+                    <button class="faq-question">What is the required security clearance (Entry Fee)? <span style="color:var(--neon-magenta);">+</span></button>
+                    <div class="faq-answer"><p>Entry to Techfest is completely free and open to the public. Certain specific workshops or premium competitions may require a registration fee, which will be detailed on their respective module pages.</p></div>
+                </div>
+                <div class="faq-item">
+                    <button class="faq-question">Are biological accommodations (Accommodation) provided? <span style="color:var(--neon-magenta);">+</span></button>
+                    <div class="faq-answer"><p>Yes, accommodation is provided inside the IIT Bombay campus for participants outside Mumbai. You will need to apply for accommodation through the portal once you receive your participation confirmation.</p></div>
+                </div>
+                <div class="faq-item">
+                    <button class="faq-question">Who is authorized to access the mainframe (Participate)? <span style="color:var(--neon-magenta);">+</span></button>
+                    <div class="faq-answer"><p>Anyone with a valid student ID from any school or college can participate in the competitions. The exhibitions and lecture series are open to everyone, regardless of age or educational background.</p></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TERMINAL FORM -->
+        <section id="terminal">
+            <h2 class="section-title reveal">Uplink Terminal</h2>
+            <div class="terminal-container reveal">
+                <form id="techfestForm" onsubmit="handleFormSubmit(event)">
+                    <div class="form-group">
+                        <input type="text" id="subjectName" class="cyber-input" placeholder=" " required>
+                        <label for="subjectName" class="form-label">SUBJECT_IDENTIFIER (Full Name)</label>
+                    </div>
+                    <div class="form-group">
+                        <input type="email" id="subjectEmail" class="cyber-input" placeholder=" " required>
+                        <label for="subjectEmail" class="form-label">COMMS_LINK (Email Address)</label>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 3.5rem;">
+                        <textarea id="subjectMessage" class="cyber-input" rows="3" placeholder=" " required></textarea>
+                        <label for="subjectMessage" class="form-label">TRANSMISSION_DATA (Queries)</label>
+                    </div>
+                    <button type="submit" class="submit-btn" id="mainSubmitBtn">Transmit Data >></button>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="footer-logo">TECHFEST <span>// IITB</span></div>
+        <p>SYSTEM UPTIME: 26 YEARS AND COUNTING...</p>
+        <p>ASIA'S LARGEST SCIENCE & TECHNOLOGY FESTIVAL</p>
+    </footer>
+
+    <script>
+        // --- BOOT SCREEN ---
+        window.addEventListener('load', () => { setTimeout(() => { const bootScreen = document.getElementById('boot-screen'); bootScreen.style.opacity = '0'; setTimeout(() => { bootScreen.style.display = 'none'; }, 500); }, 2500); });
+
+        // --- CUSTOM CURSOR ---
+        const cursorDot = document.getElementById("cursor-dot"); const cursorOutline = document.getElementById("cursor-outline");
+        window.addEventListener("mousemove", function (e) { cursorDot.style.left = `${e.clientX}px`; cursorDot.style.top = `${e.clientY}px`; cursorOutline.animate({ left: `${e.clientX}px`, top: `${e.clientY}px` }, { duration: 300, fill: "forwards" }); });
+        const interactives = document.querySelectorAll("a, button, input, textarea, .card, .close-btn, .faq-question");
+        interactives.forEach(el => {
+            el.addEventListener("mouseenter", () => { cursorOutline.style.width = "50px"; cursorOutline.style.height = "50px"; cursorOutline.style.borderColor = "var(--neon-magenta)"; cursorOutline.style.backgroundColor = "rgba(255, 0, 60, 0.05)"; });
+            el.addEventListener("mouseleave", () => { cursorOutline.style.width = "35px"; cursorOutline.style.height = "35px"; cursorOutline.style.borderColor = "rgba(0, 240, 255, 0.5)"; cursorOutline.style.backgroundColor = "transparent"; });
+        });
+
+        // --- TYPEWRITER ---
+        const words = ["THE FUTURE.", "INNOVATION.", "CYBERNETICS."]; let i = 0;
+        function typingEffect() { let word = words[i].split(""); var loop = function() { if (word.length > 0) { document.getElementById('typewriter').innerHTML += word.shift(); } else { setTimeout(deletingEffect, 2500); return false; } setTimeout(loop, 120); }; loop(); }
+        function deletingEffect() { let word = words[i].split(""); var loop = function() { if (word.length > 0) { word.pop(); document.getElementById('typewriter').innerHTML = word.join(""); } else { i = (i + 1) % words.length; typingEffect(); return false; } setTimeout(loop, 80); }; loop(); }
+
+        // --- SCROLL REVEAL ---
+        function reveal() {
+            var reveals = document.querySelectorAll(".reveal");
+            for (var j = 0; j < reveals.length; j++) { if (reveals[j].getBoundingClientRect().top < window.innerHeight - 100) { reveals[j].classList.add("active"); } }
+        }
+        window.addEventListener("scroll", reveal);
+
+        // --- CANVAS NEURAL BACKGROUND ---
+        const canvas = document.getElementById("neural-canvas"); const ctx = canvas.getContext("2d");
+        canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+        let particlesArray = [];
+        class Particle {
+            constructor() { this.x = Math.random() * canvas.width; this.y = Math.random() * canvas.height; this.size = Math.random() * 2 + 1; this.speedX = Math.random() * 1 - 0.5; this.speedY = Math.random() * 1 - 0.5; }
+            update() { this.x += this.speedX; this.y += this.speedY; if (this.size > 0.2) this.size -= 0.01; if (this.x < 0 || this.x > canvas.width) this.speedX *= -1; if (this.y < 0 || this.y > canvas.height) this.speedY *= -1; }
+            draw() { ctx.fillStyle = 'rgba(0, 240, 255, 0.8)'; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill(); }
+        }
+        function initCanvas() { for (let i = 0; i < 80; i++) { particlesArray.push(new Particle()); } }
+        function animateCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < particlesArray.length; i++) {
+                particlesArray[i].update(); particlesArray[i].draw();
+                for (let j = i; j < particlesArray.length; j++) {
+                    const dx = particlesArray[i].x - particlesArray[j].x; const dy = particlesArray[i].y - particlesArray[j].y; const distance = Math.sqrt(dx * dx + dy * dy);
+                    if (distance < 100) { ctx.beginPath(); ctx.strokeStyle = `rgba(0, 240, 255, ${1 - distance/100})`; ctx.lineWidth = 0.5; ctx.moveTo(particlesArray[i].x, particlesArray[i].y); ctx.lineTo(particlesArray[j].x, particlesArray[j].y); ctx.stroke(); }
+                }
+            } requestAnimationFrame(animateCanvas);
+        }
+        initCanvas(); animateCanvas();
+        window.addEventListener('resize', () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; });
+
+        // --- COUNTDOWN TIMER ---
+        const eventDate = new Date("December 27, 2026 09:00:00").getTime();
+        setInterval(() => {
+            const now = new Date().getTime(); const distance = eventDate - now;
+            document.getElementById("days").innerText = Math.floor(distance / (1000 * 60 * 60 * 24)).toString().padStart(2, '0');
+            document.getElementById("hours").innerText = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)).toString().padStart(2, '0');
+            document.getElementById("mins").innerText = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60)).toString().padStart(2, '0');
+            document.getElementById("secs").innerText = Math.floor((distance % (1000 * 60)) / 1000).toString().padStart(2, '0');
+        }, 1000);
+
+        // --- NUMBER COUNTER ANIMATION ---
+        const counters = document.querySelectorAll('.counter');
+        let hasCounted = false;
+        window.addEventListener('scroll', () => {
+            const statsSection = document.getElementById('stats');
+            if (statsSection.getBoundingClientRect().top < window.innerHeight - 50 && !hasCounted) {
+                hasCounted = true;
+                counters.forEach(counter => {
+                    const updateCount = () => {
+                        const target = +counter.getAttribute('data-target'); const count = +counter.innerText; const inc = target / 200;
+                        if (count < target) { counter.innerText = Math.ceil(count + inc); setTimeout(updateCount, 15); } else { counter.innerText = target.toLocaleString() + (target > 1000 ? '+' : ''); }
+                    }; updateCount();
+                });
+            }
+        });
+
+        // --- FAQ ACCORDION ---
+        const faqQuestions = document.querySelectorAll('.faq-question');
+        faqQuestions.forEach(btn => {
+            btn.addEventListener('click', function() {
+                const item = this.parentElement;
+                const sign = this.querySelector('span');
+                if (item.classList.contains('active')) { item.classList.remove('active'); sign.innerText = '+'; } 
+                else {
+                    document.querySelectorAll('.faq-item').forEach(faq => { faq.classList.remove('active'); faq.querySelector('span').innerText = '+'; });
+                    item.classList.add('active'); sign.innerText = '-';
+                }
+            });
+        });
+
+        // --- MODAL & FORM LOGIC ---
+        const loginModal = document.getElementById('loginModal');
+        function openModal() { loginModal.classList.add('active'); }
+        function closeModal() { loginModal.classList.remove('active'); document.getElementById('loginForm').reset(); }
+        function handleLogin(e) { e.preventDefault(); const btn = e.target.querySelector('button'); btn.innerHTML = "VERIFYING..."; setTimeout(() => { btn.innerHTML = "ACCESS DENIED"; btn.style.backgroundColor = "var(--neon-magenta)"; btn.style.color = "var(--bg-color)"; setTimeout(() => { btn.innerHTML = "Authenticate"; btn.style.backgroundColor = "transparent"; btn.style.color = "var(--neon-magenta)"; closeModal(); }, 2000); }, 1000); }
+        function handleFormSubmit(e) { e.preventDefault(); const btn = document.getElementById('mainSubmitBtn'); btn.innerHTML = "TRANSMITTING..."; btn.style.backgroundColor = "var(--neon-magenta)"; btn.style.borderColor = "var(--neon-magenta)"; btn.style.color = "var(--bg-color)"; setTimeout(() => { btn.innerHTML = "DATA UPLOADED"; btn.style.backgroundColor = "var(--neon-cyan)"; btn.style.borderColor = "var(--neon-cyan)"; setTimeout(() => { document.getElementById('techfestForm').reset(); btn.innerHTML = "Transmit Data >>"; btn.style.backgroundColor = "rgba(0, 240, 255, 0.05)"; btn.style.color = "var(--neon-cyan)"; }, 3000); }, 2000); }
+
+        window.onload = function() { typingEffect(); reveal(); };
+    </script>
+</body>
+</html>
